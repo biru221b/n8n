@@ -1,0 +1,277 @@
+{
+  "name": "tech_news_telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            },
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -48,
+        -256
+      ],
+      "id": "bdcf156a-daf6-42ef-ae6f-19d718d996fe",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://hnrss.org/frontpage",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        -272
+      ],
+      "id": "916cec07-c7d5-406e-ac66-e01d79a1fa3d",
+      "name": "RSS Read"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e9899ef6-c57f-4ca2-85c3-7e7728e6faeb",
+              "leftValue": "={{ ($json.title || '').toLowerCase() }}",
+              "rightValue": "=django",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "7a35830d-31ef-4f7d-9d69-054bea9e87d1",
+              "leftValue": "={{ ($json.title || '').toLowerCase() }}",
+              "rightValue": "internship",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "65002399-5c6e-4593-a6f0-0ae954396d2f",
+              "leftValue": "={{ ($json.title || '').toLowerCase() }}",
+              "rightValue": "backend",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "eba18f32-3c38-4ecd-a411-c4c1555e4276",
+              "leftValue": "={{ ($json.title || '').toLowerCase() }}",
+              "rightValue": "engineering",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "564c8ef9-b855-4895-921b-7029a4be4f17",
+              "leftValue": "={{ ($json.title || '').toLowerCase() }}",
+              "rightValue": "sql",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "8bb06881-ad99-4b0d-baa7-cb5cbc43a116",
+              "leftValue": "={{ ($json.title || '').toLowerCase() }}",
+              "rightValue": "\tnvidia",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        432,
+        -272
+      ],
+      "id": "4ae02f00-3d16-4c49-9dec-21337bc7ed3a",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "jsCode": "// This node removes duplicate RSS items\n// It remembers what it has seen before\n\nconst staticData = $getWorkflowStaticData('node');\n\nif (!staticData.seen) {\n  staticData.seen = {};\n}\n\nconst newItems = [];\n\nfor (const item of items) {\n  const id = item.json.link || item.json.title;\n\n  if (!staticData.seen[id]) {\n    staticData.seen[id] = true;\n    newItems.push(item);\n  }\n}\n\nreturn newItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "fbd236ac-7c1f-4143-bd73-0c99b9c4ddfa",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "chatId": "1216772954",
+        "text": "=🆕 New Alert Found\n\n📌 {{$json.title}}\n\n🔗 {{$json.link}}\n",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1072,
+        -256
+      ],
+      "id": "f5c34846-bf4f-4da4-90f3-33fdfaa6a8f6",
+      "name": "Send a text message",
+      "webhookId": "9f4c483f-2a9f-4ea6-bcc0-bfe7da8d28bb",
+      "credentials": {
+        "telegramApi": {
+          "id": "yUdyIEURwQqfG0iv",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        0
+      ],
+      "id": "af699ea3-9f61-4a96-80cc-31ee3a2551c8",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "xkmvcFQaQyoWQ9C4",
+          "name": "OpenAi account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Summarize the following item in 1–2 concise sentences for a Telegram alert.\n\nTitle: {{$json.title}}\nLink: {{$json.link}}\n\nFocus on what the item is about. No fluff.\n",
+        "options": {
+          "systemMessage": "=You are a concise assistant that produces short, factual summaries.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        736,
+        -224
+      ],
+      "id": "26bbc34b-dcf3-456e-b3e3-10243c22be6b",
+      "name": "AI Agent"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSS Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "657b944c-8a52-423e-800c-8c200e20c254",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e87927a1523eccd08a09849fc3c52caf5fb09a9286f059c0cc6e5ed0b7443899"
+  },
+  "id": "a7tNBSJLPwD9Ir0y",
+  "tags": []
+}
